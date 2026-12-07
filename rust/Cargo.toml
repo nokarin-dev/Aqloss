@@ -14,7 +14,7 @@ flutter_rust_bridge = "=2.13.0"
 symphonia = { version = "0.6.1", features = ["all"] }
 
 # Audio output (cross-platform)
-cpal = "0.18"
+cpal = { version = "0.18", features = ["pipewire", "pulseaudio"] }
 
 # High-quality resampling
 rubato = "2"

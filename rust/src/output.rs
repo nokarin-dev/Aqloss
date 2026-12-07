@@ -517,10 +517,52 @@ fn is_alsa_hw_id(id: &str) -> bool {
 }
 
 fn audio_host() -> cpal::Host {
-    cpal::default_host()
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "netbsd"
+    ))]
+    {
+        use cpal::traits::{DeviceTrait, HostTrait};
+
+        // CPAL's default_host() prefers PipeWire by availability alone. A
+        // running PipeWire instance may not have a usable default output, so
+        // verify the default stream config before choosing it and continue to
+        // PulseAudio/ALSA when a backend is present but not ready for playback.
+        for host_id in cpal::available_hosts() {
+            let Ok(host) = cpal::host_from_id(host_id) else {
+                continue;
+            };
+            let has_usable_output = host
+                .default_output_device()
+                .and_then(|device| device.default_output_config().ok())
+                .is_some();
+            if has_usable_output {
+                crate::logger::info_output(format!(
+                    "selected CPAL audio host: {}",
+                    host.id()
+                ));
+                return host;
+            }
+            crate::logger::warn_output(format!(
+                "CPAL audio host {} has no usable default output; trying next backend",
+                host.id()
+            ));
+        }
+    }
+
+    let host = cpal::default_host();
+    crate::logger::info_output(format!("selected CPAL audio host: {}", host.id()));
+    host
 }
 
 fn host_for_id(id: &str) -> cpal::Host {
+    // Older Aqloss builds could persist ALSA's default device ID. Treat these
+    // aliases as the system default so new builds can prefer PipeWire/PulseAudio.
+    if is_system_default_id(id) {
+        return audio_host();
+    }
     if let Ok(did) = id.parse::<cpal::DeviceId>() {
         if let Ok(h) = cpal::host_from_id(did.host()) {
             return h;
@@ -549,6 +591,8 @@ fn is_system_default_id(id: &str) -> bool {
             | "alsa:default"
             | "pipewire:output_default"
             | "pipewire:sink_default"
+            | "pulseaudio:default"
+            | "pulseaudio:output_default"
     )
 }
 
@@ -922,8 +966,15 @@ mod alsa_hw_id_tests {
     #[test]
     fn system_default_aliases() {
         assert!(is_system_default_id("pipewire:output_default"));
+        assert!(is_system_default_id("pulseaudio:default"));
+        assert!(is_system_default_id("pulseaudio:output_default"));
         assert!(is_system_default_id("alsa:default"));
         assert!(!is_system_default_id("alsa:hw:CARD=PCH,DEV=0"));
+    }
+
+    #[test]
+    fn legacy_alsa_default_uses_current_default_host() {
+        assert_eq!(host_for_id("alsa:default").id(), audio_host().id());
     }
 
     #[test]

@@ -22,6 +22,7 @@ dnf install -y \
   libstdc++-devel \
   libayatana-appindicator-gtk3-devel \
   alsa-lib-devel \
+  pipewire-devel \
   pulseaudio-libs-devel \
   mesa-libGL-devel \
   rpm-build \

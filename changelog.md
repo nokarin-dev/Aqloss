@@ -6,7 +6,9 @@ What changed in each Aqloss release, written for people who use the app.
 
 ## [Unreleased]
 
-No changes yet.
+### Fixed
+
+- [Linux|Audio] Enable CPAL's native PipeWire and PulseAudio backends and prefer the active sound server over direct ALSA default output
 
 ---
 

@@ -88,9 +88,23 @@ flutter run -d windows
 
 ```bash
 sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
-  libasound2-dev libpulse-dev libayatana-appindicator3-dev
+  libasound2-dev libpipewire-0.3-dev libpulse-dev libayatana-appindicator3-dev
 flutter run -d linux
 ```
+
+On Gentoo, install the corresponding native audio libraries before building. To use
+PipeWire as the sound server, enable its `sound-server` USE flag first:
+
+```bash
+sudo mkdir -p /etc/portage/package.use
+echo 'media-video/pipewire sound-server' | sudo tee /etc/portage/package.use/aqloss
+sudo emerge --ask media-video/pipewire media-video/wireplumber media-libs/libpulse
+```
+
+WirePlumber manages the PipeWire audio graph. Aqloss uses CPAL's native PipeWire
+backend when PipeWire has a usable default output, then PulseAudio, then ALSA. If
+using PulseAudio instead, its server (`media-sound/pulseaudio-daemon`) must be running;
+`media-libs/libpulse` is only the client library.
 
 ```bash
 flutter run -d android
