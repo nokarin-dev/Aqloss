@@ -100,6 +100,51 @@ void main() {
     expect(decodeBackup('not json'), isNull);
   });
 
+  test('malformed setting types fall back without throwing', () {
+    final restored = settingsFromJson({
+      'selectedDeviceId': 42,
+      'gaplessPlayback': 'false',
+      'crossfade': {'unexpected': true},
+      'replayGainPreamp': 'loud',
+      'playbackSpeed': double.infinity,
+      'eqGains': [2, 'invalid', double.nan, 1e308],
+      'eqUserPresets': [
+        {'name': 42, 'gains': [1]},
+        {'name': 'Valid preset', 'gains': ['invalid', double.infinity, 3]},
+      ],
+      'shortcuts': {'search': 42, 7: 'Ctrl+K'},
+      'showTitleBar': 1,
+      'spectrumStyle': 1e308,
+      'accentColor': 1e308,
+    });
+
+    expect(restored.selectedDeviceId, isNull);
+    expect(restored.gaplessPlayback, isTrue);
+    expect(restored.crossfade, CrossfadeMode.off);
+    expect(restored.replayGainPreamp, 0);
+    expect(restored.playbackSpeed, 1);
+    expect(restored.eqGains.first, 2);
+    expect(restored.eqGains[1], 12);
+    expect(restored.eqGains.skip(2).every((gain) => gain == 0), isTrue);
+    expect(restored.eqUserPresets.single.name, 'Valid preset');
+    expect(restored.eqUserPresets.single.gains.first, 3);
+    expect(restored.shortcuts, isEmpty);
+    expect(restored.showTitleBar, isTrue);
+    expect(restored.spectrumStyle, 3);
+    expect(restored.accentColor, isNull);
+  });
+
+  test('decodeBackup rejects non-string keys in settings maps', () {
+    expect(
+      decodeBackup({
+        'format': kBackupFormat,
+        'version': 1,
+        'settings': {1: 'unexpected'},
+      }),
+      isNull,
+    );
+  });
+
   test('parseBackupText names invalid files for the user', () {
     expect(
       SettingsBackupService.parseBackupText('not-json').error,

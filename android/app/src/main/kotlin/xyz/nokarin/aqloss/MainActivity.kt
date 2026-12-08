@@ -63,14 +63,37 @@ class MainActivity : FlutterActivity() {
         else -> null
     }
 
-    private fun copyContentToCache(uri: Uri): String? = try {
-        val name = queryFileName(uri) ?: "aqloss_import_${System.currentTimeMillis()}"
-        val dest = File(cacheDir, name)
-        contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(dest).use { input.copyTo(it) }
+    private fun copyContentToCache(uri: Uri): String? {
+        var destination: File? = null
+        return try {
+            val extension = queryFileName(uri)
+                ?.substringAfterLast('.', "")
+                ?.takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }
+                ?.let { ".$it".lowercase() }
+                ?: ""
+            val cacheRoot = cacheDir.canonicalFile
+            val dest = File.createTempFile("aqloss_import_", extension, cacheRoot)
+            destination = dest
+
+            // Never use a provider-controlled display name as a filesystem path.
+            if (dest.canonicalFile.parentFile != cacheRoot) {
+                dest.delete()
+                return null
+            }
+
+            val input = contentResolver.openInputStream(uri) ?: run {
+                dest.delete()
+                return null
+            }
+            input.use { source ->
+                FileOutputStream(dest).use { output -> source.copyTo(output) }
+            }
+            dest.absolutePath
+        } catch (_: Exception) {
+            destination?.delete()
+            null
         }
-        dest.absolutePath
-    } catch (_: Exception) { null }
+    }
 
     private fun queryFileName(uri: Uri): String? = try {
         contentResolver.query(uri, null, null, null, null)?.use { c ->

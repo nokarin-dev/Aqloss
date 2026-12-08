@@ -27,7 +27,7 @@ Install from **Settings → Plugins → Install .aqx**, or drop a folder there m
 | `description` | no | - | |
 | `type` | no | `"lua"` | `"lua"` or `"webhook"` |
 | `entry` | no | `"main.lua"` | Lua entry file |
-| `min_aqloss_version` | no | `"1.0.0"` | Refused at load time if the running app is older |
+| `min_aqloss_version` | no | `"1.0.0"` | Semantic Versioning value; plugin loading is refused when the host is older or either version is invalid |
 | `permissions` | no | `[]` | `"network"`, `"filesystem"`, `"theme"` (Lua only) |
 | `webhook_url` | webhook | - | Destination URL |
 | `webhook_headers` | no | - | Extra HTTP headers |

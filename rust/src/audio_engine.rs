@@ -20,6 +20,7 @@ use std::thread;
 use std::time::Duration;
 
 static ENGINE: OnceLock<Arc<Mutex<AudioEngine>>> = OnceLock::new();
+static ENGINE_INIT: Mutex<()> = Mutex::new(());
 static EXCLUSIVE: AtomicBool = AtomicBool::new(false);
 static PLAYING: AtomicBool = AtomicBool::new(false);
 static FFT_PLAN: OnceLock<Arc<dyn realfft::RealToComplex<f32>>> = OnceLock::new();
@@ -30,12 +31,22 @@ fn set_playing_flag(flags: &PlayFlags, playing: bool) {
 }
 
 fn wait_stopped(flags: &PlayFlags) {
-    let mut waited = 0u32;
-    while flags.alive.load(Ordering::SeqCst) && waited < 500 {
-        thread::sleep(Duration::from_millis(5));
-        waited += 5;
+    let started = std::time::Instant::now();
+    let handle = flags.thread_handle.lock().unwrap().take();
+    if let Some(handle) = handle {
+        if handle.join().is_err() {
+            logger::error_audio("decode thread panicked while stopping");
+        }
+    } else {
+        // Another caller may already own the handle and be joining it.
+        while flags.thread_running.load(Ordering::Acquire) {
+            thread::sleep(Duration::from_millis(5));
+        }
     }
-    logger::debug_audio(format!("decode thread stopped (waited {waited}ms)"));
+    logger::debug_audio(format!(
+        "decode thread stopped (waited {}ms)",
+        started.elapsed().as_millis()
+    ));
 }
 
 fn decoder_hint(dec: &Option<Arc<Mutex<Decoder>>>) -> Option<FormatHint> {
@@ -85,6 +96,16 @@ struct PlayFlags {
     alive: AtomicBool,
     playing: AtomicBool,
     seek_pending: AtomicBool,
+    thread_running: AtomicBool,
+    thread_handle: Mutex<Option<thread::JoinHandle<()>>>,
+}
+
+struct DecodeThreadGuard(Arc<PlayFlags>);
+
+impl Drop for DecodeThreadGuard {
+    fn drop(&mut self) {
+        self.0.thread_running.store(false, Ordering::Release);
+    }
 }
 
 impl PlayFlags {
@@ -93,6 +114,8 @@ impl PlayFlags {
             alive: AtomicBool::new(false),
             playing: AtomicBool::new(false),
             seek_pending: AtomicBool::new(false),
+            thread_running: AtomicBool::new(false),
+            thread_handle: Mutex::new(None),
         })
     }
 }
@@ -145,6 +168,9 @@ impl AudioEngine {
     }
 
     pub fn reinit(device_id: &str, exclusive: bool) -> Result<()> {
+        let _lifecycle_guard = ENGINE_INIT
+            .lock()
+            .map_err(|_| anyhow!("AudioEngine lifecycle lock poisoned"))?;
         logger::info_audio(format!(
             "AudioEngine::reinit id={device_id} exclusive={exclusive}"
         ));
@@ -189,6 +215,9 @@ impl AudioEngine {
     }
 
     pub fn recover_engine() -> Result<()> {
+        let _lifecycle_guard = ENGINE_INIT
+            .lock()
+            .map_err(|_| anyhow!("AudioEngine lifecycle lock poisoned"))?;
         logger::warn_audio("AudioEngine::recover_engine - attempting audio recovery");
         let arc = ENGINE
             .get()
@@ -269,6 +298,9 @@ impl AudioEngine {
     }
 
     fn store(output: AudioOutput) -> Result<()> {
+        let _init_guard = ENGINE_INIT
+            .lock()
+            .map_err(|_| anyhow!("AudioEngine initialization lock poisoned"))?;
         let sr = output.sample_rate;
         let ch = output.channels as usize;
         let exclusive = output.exclusive;
@@ -296,21 +328,32 @@ impl AudioEngine {
             prev_output: Arc::new(Mutex::new(Vec::new())),
             dynamic_ceil: Arc::new(Mutex::new(-12.0)),
         };
+
+        if let Some(existing) = ENGINE.get() {
+            let wait = {
+                let mut current = existing.lock().unwrap();
+                current.signal_stop()
+            };
+            if let Some(flags) = wait {
+                wait_stopped(&flags);
+            }
+
+            // Replacing the value through its owning mutex keeps the engine's
+            // references valid and avoids mutating through a cast shared pointer.
+            let old_engine = {
+                let mut current = existing.lock().unwrap();
+                std::mem::replace(&mut *current, engine)
+            };
+            drop(old_engine);
+            logger::info_audio("AudioEngine re-initialized safely");
+        } else {
+            ENGINE
+                .set(Arc::new(Mutex::new(engine)))
+                .map_err(|_| anyhow!("AudioEngine initialized concurrently"))?;
+        }
+
         EXCLUSIVE.store(exclusive, Ordering::Release);
         PLAYING.store(false, Ordering::Release);
-        let arc = Arc::new(Mutex::new(engine));
-        if ENGINE.set(arc.clone()).is_err() {
-            if let Some(existing) = ENGINE.get() {
-                let mut e = existing.lock().unwrap();
-                let new_e = arc.lock().unwrap();
-                unsafe {
-                    let new_ptr = &*new_e as *const AudioEngine as *mut AudioEngine;
-                    let old_ptr = &mut *e as *mut AudioEngine;
-                    std::ptr::swap(old_ptr, new_ptr);
-                }
-                logger::info_audio("AudioEngine re-initialized in place");
-            }
-        }
         Ok(())
     }
 
@@ -554,6 +597,9 @@ impl AudioEngine {
 
     // Playback
     pub fn load_path(path: &str) -> Result<()> {
+        let _lifecycle_guard = ENGINE_INIT
+            .lock()
+            .map_err(|_| anyhow!("AudioEngine lifecycle lock poisoned"))?;
         logger::info_audio(format!("load: {path}"));
         let arc = Self::global_safe()?;
         let (gapless, crossfade_secs, playing, has_decoder, exclusive, speed) = {
@@ -706,16 +752,17 @@ impl AudioEngine {
     }
 
     pub fn play_now() -> Result<()> {
+        let _init_guard = ENGINE_INIT
+            .lock()
+            .map_err(|_| anyhow!("AudioEngine initialization lock poisoned"))?;
         let arc = Self::global_safe()?;
-        let (producer, cap, spawned) = {
+        let stale_thread = {
             let mut e = arc.lock().unwrap();
             if e.decoder.is_none() {
                 logger::warn_audio("play() called with no track loaded");
                 return Err(anyhow!("No track loaded"));
             }
-            e.output.set_paused(false);
-            e.output.stop_drain();
-            if e.flags.alive.load(Ordering::SeqCst) {
+            if e.flags.alive.load(Ordering::Acquire) {
                 logger::debug_audio("play() - thread alive, resuming");
                 if !e.flags.playing.load(Ordering::SeqCst) {
                     e.smooth_volume = 0.0;
@@ -725,28 +772,43 @@ impl AudioEngine {
                 e.output.stop_drain();
                 return Ok(());
             }
+            e.flags.clone()
+        };
+        wait_stopped(&stale_thread);
+
+        let (producer, cap) = {
+            let mut e = arc.lock().unwrap();
+            if e.decoder.is_none() {
+                logger::warn_audio("play() called with no track loaded");
+                return Err(anyhow!("No track loaded"));
+            }
+            if e.flags.thread_running.load(Ordering::Acquire) {
+                return Err(anyhow!("Previous audio decoder thread is still running"));
+            }
+            e.output.set_paused(false);
+            e.output.stop_drain();
             logger::info_audio("play() - starting decode thread");
-            e.flags.alive.store(true, Ordering::SeqCst);
+            e.flags.alive.store(true, Ordering::Release);
             set_playing_flag(&e.flags, true);
             let flags = e.flags.clone();
             let died_flag = e.decode_thread_died.clone();
             let producer = e.output.producer.clone();
             let cap = e.output.ring_capacity();
             logger::debug_audio("spawning decode thread");
-            thread::spawn(move || decode_loop(Self::global(), flags, died_flag));
-            (producer, cap, true)
+            e.flags.thread_running.store(true, Ordering::Release);
+            let handle = thread::spawn(move || decode_loop(Self::global(), flags, died_flag));
+            *e.flags.thread_handle.lock().unwrap() = Some(handle);
+            (producer, cap)
         };
-        if spawned {
-            let prefill_target = cap / 4;
-            let deadline = std::time::Instant::now() + Duration::from_millis(300);
-            while std::time::Instant::now() < deadline {
-                if producer.lock().unwrap().vacant_len() <= cap - prefill_target {
-                    break;
-                }
-                thread::sleep(Duration::from_millis(4));
+        let prefill_target = cap / 4;
+        let deadline = std::time::Instant::now() + Duration::from_millis(300);
+        while std::time::Instant::now() < deadline {
+            if producer.lock().unwrap().vacant_len() <= cap - prefill_target {
+                break;
             }
-            logger::debug_audio("pre-fill done, audio output active");
+            thread::sleep(Duration::from_millis(4));
         }
+        logger::debug_audio("pre-fill done, audio output active");
         Ok(())
     }
 
@@ -758,6 +820,9 @@ impl AudioEngine {
     }
 
     pub fn shutdown() {
+        let _lifecycle_guard = ENGINE_INIT
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         logger::info_audio("AudioEngine::shutdown");
         let Some(arc) = ENGINE.get().cloned() else {
             #[cfg(target_os = "windows")]
@@ -787,6 +852,9 @@ impl AudioEngine {
     }
 
     pub fn stop_now() -> Result<()> {
+        let _lifecycle_guard = ENGINE_INIT
+            .lock()
+            .map_err(|_| anyhow!("AudioEngine lifecycle lock poisoned"))?;
         logger::info_audio("stop()");
         let arc = Self::global_safe()?;
         let wait = {
@@ -809,6 +877,9 @@ impl AudioEngine {
     }
 
     pub fn seek_now(position_secs: f64) -> Result<()> {
+        let _lifecycle_guard = ENGINE_INIT
+            .lock()
+            .map_err(|_| anyhow!("AudioEngine lifecycle lock poisoned"))?;
         logger::info_audio(format!("seek({position_secs:.3}s)"));
         let arc = Self::global_safe()?;
         let (dec, resampler, spec_buf, prev_output, was_playing) = {
@@ -832,7 +903,20 @@ impl AudioEngine {
             )
         };
         thread::sleep(Duration::from_millis(20));
-        dec.lock().unwrap().seek(position_secs)?;
+        if let Err(err) = dec.lock().unwrap().seek(position_secs) {
+            // A failed seek must release the decoder and output from the seek
+            // state so playback can continue from the decoder's current position.
+            let mut e = arc.lock().unwrap();
+            e.flags.seek_pending.store(false, Ordering::SeqCst);
+            e.output.stop_drain();
+            if was_playing {
+                e.output.set_paused(false);
+                set_playing_flag(&e.flags, true);
+            } else {
+                e.output.set_paused(true);
+            }
+            return Err(err);
+        }
         if let Some(rs) = resampler.lock().unwrap().as_mut() {
             rs.reset();
         }
@@ -892,12 +976,14 @@ impl AudioEngine {
     }
 
     fn signal_stop(&mut self) -> Option<Arc<PlayFlags>> {
-        if !self.flags.alive.load(Ordering::SeqCst) {
+        let has_thread = self.flags.thread_running.load(Ordering::Acquire)
+            || self.flags.thread_handle.lock().unwrap().is_some();
+        if !has_thread {
             return None;
         }
         logger::debug_audio("stopping decode thread...");
         set_playing_flag(&self.flags, false);
-        self.flags.alive.store(false, Ordering::SeqCst);
+        self.flags.alive.store(false, Ordering::Release);
         Some(self.flags.clone())
     }
 }
@@ -963,6 +1049,7 @@ fn decode_loop(
     flags: Arc<PlayFlags>,
     died_flag: Arc<AtomicBool>,
 ) {
+    let _thread_guard = DecodeThreadGuard(flags.clone());
     logger::info_audio("decode_loop: started");
 
     let (
@@ -1015,10 +1102,7 @@ fn decode_loop(
     let mut fade_in_dec: Option<Arc<Mutex<Decoder>>> = None;
     let mut fade_in_ch = out_ch;
     let mut crossfade_ramp = 0usize;
-    let crossfade_total_frames = {
-        let secs = dsp_arc.lock().unwrap().crossfade_secs;
-        (secs * out_sr as f32) as usize
-    };
+    let mut crossfade_total_frames = 0usize;
     let mut underrun_count = 0u32;
     let mut last_underrun_log = std::time::Instant::now();
     let mut smooth = { engine_arc.lock().unwrap().smooth_volume };
@@ -1062,12 +1146,19 @@ fn decode_loop(
             continue;
         }
 
-        if !is_exclusive && fade_in_dec.is_none() && crossfade_total_frames > 0 {
-            let next = engine_arc.lock().unwrap().next_decoder.clone();
-            if let Some(n) = next {
-                logger::info_audio("decode_loop: crossfade starting");
-                fade_in_dec = Some(n);
-                crossfade_ramp = crossfade_total_frames;
+        if fade_in_dec.is_none() {
+            // Read the latest setting until a transition starts. A running fade
+            // keeps the duration it began with, while changes made mid-track
+            // apply to the next queued transition.
+            let secs = dsp_arc.lock().unwrap().crossfade_secs;
+            crossfade_total_frames = (secs * out_sr as f32) as usize;
+            if !is_exclusive && crossfade_total_frames > 0 {
+                let next = engine_arc.lock().unwrap().next_decoder.clone();
+                if let Some(n) = next {
+                    logger::info_audio("decode_loop: crossfade starting");
+                    fade_in_dec = Some(n);
+                    crossfade_ramp = crossfade_total_frames;
+                }
             }
         }
 
@@ -1272,5 +1363,28 @@ fn decode_loop(
                 break;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod thread_lifecycle_tests {
+    use super::*;
+
+    #[test]
+    fn wait_stopped_joins_the_decoder_thread() {
+        let flags = PlayFlags::new();
+        flags.thread_running.store(true, Ordering::Release);
+
+        let thread_flags = flags.clone();
+        let handle = thread::spawn(move || {
+            let _guard = DecodeThreadGuard(thread_flags);
+            thread::sleep(Duration::from_millis(20));
+        });
+        *flags.thread_handle.lock().unwrap() = Some(handle);
+
+        wait_stopped(&flags);
+
+        assert!(!flags.thread_running.load(Ordering::Acquire));
+        assert!(flags.thread_handle.lock().unwrap().is_none());
     }
 }

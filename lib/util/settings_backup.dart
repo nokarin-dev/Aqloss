@@ -27,6 +27,34 @@ T? enumByName<T extends Enum>(List<T> values, Object? raw) {
   return null;
 }
 
+String? _stringOrNull(Object? value) => value is String ? value : null;
+
+bool _boolOr(Object? value, bool fallback) =>
+    value is bool ? value : fallback;
+
+num? _finiteNumberOrNull(Object? value) =>
+    value is num && value.isFinite ? value : null;
+
+double? _eqGainOrNull(Object? value) => _finiteNumberOrNull(value)
+    ?.clamp(kEqGainMin, kEqGainMax)
+    .toDouble();
+
+int? _argbColorOrNull(Object? value) {
+  final color = _finiteNumberOrNull(value);
+  if (color == null || color < 0 || color > 0xFFFFFFFF) return null;
+  return color.toInt();
+}
+
+Map<String, dynamic>? _stringKeyedMap(Object? value) {
+  if (value is! Map) return null;
+  final result = <String, dynamic>{};
+  for (final entry in value.entries) {
+    if (entry.key is! String) return null;
+    result[entry.key as String] = entry.value;
+  }
+  return result;
+}
+
 Map<String, dynamic> settingsToJson(SettingsState s) => {
   'outputMode': s.outputMode.name,
   'selectedDeviceId': s.selectedDeviceId,
@@ -95,14 +123,17 @@ SettingsState settingsFromJson(
   final rawPresets = json['eqUserPresets'];
   if (rawPresets is List) {
     for (final item in rawPresets) {
-      if (item is! Map) continue;
-      final name = sanitizeEqPresetName('${item['name'] ?? ''}');
+      final preset = _stringKeyedMap(item);
+      if (preset == null) continue;
+      final rawName = preset['name'];
+      if (rawName is! String) continue;
+      final name = sanitizeEqPresetName(rawName);
       if (name == null || isBuiltInEqPresetName(name)) continue;
-      final gainsRaw = item['gains'];
+      final gainsRaw = preset['gains'];
       if (gainsRaw is! List) continue;
       final gains = <double>[
         for (final g in gainsRaw)
-          if (g is num) g.toDouble(),
+          if (_eqGainOrNull(g) case final value?) value,
       ];
       if (gains.isEmpty) continue;
       presets.add(EqPreset(name: name, gains: normalizeEqGains(gains)));
@@ -114,34 +145,37 @@ SettingsState settingsFromJson(
   final eqGains = <double>[
     if (gainsRaw is List)
       for (final g in gainsRaw)
-        if (g is num) g.toDouble(),
+        if (_eqGainOrNull(g) case final value?) value,
   ];
 
   return SettingsState(
     outputMode:
         enumByName(AudioOutputMode.values, json['outputMode']) ??
         defaultOutputMode,
-    selectedDeviceId: json['selectedDeviceId'] as String?,
-    gaplessPlayback: json['gaplessPlayback'] as bool? ?? true,
+    selectedDeviceId: _stringOrNull(json['selectedDeviceId']),
+    gaplessPlayback: _boolOr(json['gaplessPlayback'], true),
     crossfade:
         enumByName(CrossfadeMode.values, json['crossfade']) ??
         CrossfadeMode.off,
     replayGainMode:
         enumByName(ReplayGainMode.values, json['replayGainMode']) ??
         ReplayGainMode.off,
-    replayGainPreamp: ((json['replayGainPreamp'] as num?)?.toDouble() ?? 0)
-        .clamp(-12, 12),
-    skipSilence: json['skipSilence'] as bool? ?? false,
+    replayGainPreamp: (_finiteNumberOrNull(json['replayGainPreamp'])
+                ?.toDouble() ??
+            0)
+        .clamp(-12, 12)
+        .toDouble(),
+    skipSilence: _boolOr(json['skipSilence'], false),
     playbackSpeed: clampPlaybackSpeed(
-      (json['playbackSpeed'] as num?)?.toDouble() ?? 1.0,
+      _finiteNumberOrNull(json['playbackSpeed'])?.toDouble() ?? 1.0,
     ),
     stopAfter:
         enumByName(StopAfterMode.values, json['stopAfter']) ??
         StopAfterMode.off,
-    eqEnabled: json['eqEnabled'] as bool? ?? false,
+    eqEnabled: _boolOr(json['eqEnabled'], false),
     eqGains: normalizeEqGains(eqGains),
     eqUserPresets: presets,
-    notchFilter: json['notchFilter'] as bool? ?? true,
+    notchFilter: _boolOr(json['notchFilter'], true),
     themeMode:
         enumByName(ThemeMode.values, json['themeMode']) ?? ThemeMode.dark,
     appStyle: enumByName(AppStyle.values, json['appStyle']) ?? AppStyle.legacy,
@@ -154,35 +188,37 @@ SettingsState settingsFromJson(
     albumViewMode:
         enumByName(LibraryViewMode.values, json['albumViewMode']) ??
         LibraryViewMode.detail,
-    showBitDepthInLibrary: json['showBitDepthInLibrary'] as bool? ?? true,
-    showNowPlayingHeader: json['showNowPlayingHeader'] as bool? ?? false,
+    showBitDepthInLibrary: _boolOr(json['showBitDepthInLibrary'], true),
+    showNowPlayingHeader: _boolOr(json['showNowPlayingHeader'], false),
     shortcuts: shortcuts,
-    showAlbumArtBackground: json['showAlbumArtBackground'] as bool? ?? true,
-    spectrumEnabled: json['spectrumEnabled'] as bool? ?? true,
-    spectrumStyle: ((json['spectrumStyle'] as num?)?.toInt() ?? 0).clamp(0, 3),
-    scrobbleLastFm: json['scrobbleLastFm'] as bool? ?? false,
-    lastFmUsername: json['lastFmUsername'] as String?,
-    lastFmApiKey: json['lastFmApiKey'] as String?,
-    lastFmApiSecret: json['lastFmApiSecret'] as String?,
-    lastFmSessionKey: json['lastFmSessionKey'] as String?,
-    scrobbleListenBrainz: json['scrobbleListenBrainz'] as bool? ?? false,
-    listenBrainzToken: json['listenBrainzToken'] as String?,
-    listenBrainzUsername: json['listenBrainzUsername'] as String?,
+    showAlbumArtBackground: _boolOr(json['showAlbumArtBackground'], true),
+    spectrumEnabled: _boolOr(json['spectrumEnabled'], true),
+    spectrumStyle:
+        (_finiteNumberOrNull(json['spectrumStyle'])?.clamp(0, 3).toInt() ?? 0),
+    scrobbleLastFm: _boolOr(json['scrobbleLastFm'], false),
+    lastFmUsername: _stringOrNull(json['lastFmUsername']),
+    lastFmApiKey: _stringOrNull(json['lastFmApiKey']),
+    lastFmApiSecret: _stringOrNull(json['lastFmApiSecret']),
+    lastFmSessionKey: _stringOrNull(json['lastFmSessionKey']),
+    scrobbleListenBrainz: _boolOr(json['scrobbleListenBrainz'], false),
+    listenBrainzToken: _stringOrNull(json['listenBrainzToken']),
+    listenBrainzUsername: _stringOrNull(json['listenBrainzUsername']),
     accentMode:
         enumByName(AccentMode.values, json['accentMode']) ?? AccentMode.off,
-    accentColor: (json['accentColor'] as num?)?.toInt(),
-    stereoWidth: ((json['stereoWidth'] as num?)?.toDouble() ?? 1.0).clamp(
-      0.0,
-      2.0,
-    ),
-    haasMs: ((json['haasMs'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 25.0),
-    discordRpc: json['discordRpc'] as bool? ?? platformDefaultDiscordRpc(),
-    materialYou: json['materialYou'] as bool? ?? false,
-    hardwareAcceleration: json['hardwareAcceleration'] as bool? ?? true,
-    closeToTray: json['closeToTray'] as bool? ?? true,
-    reduceMotion: json['reduceMotion'] as bool? ?? false,
-    showTitleBar: json['showTitleBar'] as bool? ?? true,
-    language: json['language'] as String? ?? '',
+    accentColor: _argbColorOrNull(json['accentColor']),
+    stereoWidth: (_finiteNumberOrNull(json['stereoWidth'])?.toDouble() ?? 1.0)
+        .clamp(0.0, 2.0)
+        .toDouble(),
+    haasMs: (_finiteNumberOrNull(json['haasMs'])?.toDouble() ?? 0.0)
+        .clamp(0.0, 25.0)
+        .toDouble(),
+    discordRpc: _boolOr(json['discordRpc'], platformDefaultDiscordRpc()),
+    materialYou: _boolOr(json['materialYou'], false),
+    hardwareAcceleration: _boolOr(json['hardwareAcceleration'], true),
+    closeToTray: _boolOr(json['closeToTray'], true),
+    reduceMotion: _boolOr(json['reduceMotion'], false),
+    showTitleBar: _boolOr(json['showTitleBar'], true),
+    language: _stringOrNull(json['language']) ?? '',
     loaded: true,
   );
 }
@@ -202,22 +238,22 @@ Map<String, dynamic> encodeBackup({
 };
 
 SettingsBackupPayload? decodeBackup(Object? raw) {
-  if (raw is! Map) return null;
-  final map = Map<String, dynamic>.from(raw);
+  final map = _stringKeyedMap(raw);
+  if (map == null) return null;
   if (map['format'] != kBackupFormat) return null;
   final version = map['version'];
   if (version is! int || version < 1 || version > kBackupVersion) return null;
-  final settingsRaw = map['settings'];
-  if (settingsRaw is! Map) return null;
-  final settings = Map<String, dynamic>.from(settingsRaw);
+  final settings = _stringKeyedMap(map['settings']);
+  if (settings == null) return null;
 
   final playlists = <Playlist>[];
   final playlistsRaw = map['playlists'];
   if (playlistsRaw is List) {
     for (final item in playlistsRaw) {
-      if (item is! Map) continue;
+      final playlist = _stringKeyedMap(item);
+      if (playlist == null) continue;
       try {
-        playlists.add(Playlist.fromJson(Map<String, dynamic>.from(item)));
+        playlists.add(Playlist.fromJson(playlist));
       } catch (_) {}
     }
   }

@@ -2,12 +2,44 @@ use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
+    time::Duration,
 };
 
 use anyhow::{anyhow, Result};
 use mlua::prelude::*;
 use serde::{Deserialize, Serialize};
+
+const PLUGIN_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
+const PLUGIN_INSTRUCTION_LIMIT: u64 = 5_000_000;
+const PLUGIN_INSTRUCTION_INTERVAL: u32 = 10_000;
+const PLUGIN_HTTP_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn configure_lua_limits(lua: &Lua) -> Result<Arc<AtomicU64>> {
+    lua.set_memory_limit(PLUGIN_MEMORY_LIMIT_BYTES)?;
+    let instructions = Arc::new(AtomicU64::new(0));
+    let hook_instructions = instructions.clone();
+    lua.set_hook(
+        LuaHookTriggers::new().every_nth_instruction(PLUGIN_INSTRUCTION_INTERVAL),
+        move |_, _| {
+            let used = hook_instructions.fetch_add(
+                PLUGIN_INSTRUCTION_INTERVAL as u64,
+                Ordering::Relaxed,
+            ) + PLUGIN_INSTRUCTION_INTERVAL as u64;
+            if used > PLUGIN_INSTRUCTION_LIMIT {
+                Err(LuaError::RuntimeError(
+                    "plugin instruction limit exceeded".into(),
+                ))
+            } else {
+                Ok(LuaVmState::Continue)
+            }
+        },
+    )?;
+    Ok(instructions)
+}
 use ureq::{self, http::StatusCode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,18 +59,10 @@ fn default_min_version() -> String {
     "1.0.0".to_string()
 }
 
-fn parse_version_triplet(s: &str) -> Option<(u64, u64, u64)> {
-    let mut parts = s.split('.');
-    let major = parts.next()?.parse().ok()?;
-    let minor = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
-    let patch = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
-    Some((major, minor, patch))
-}
-
 fn version_at_least(host: &str, min: &str) -> bool {
-    match (parse_version_triplet(host), parse_version_triplet(min)) {
-        (Some(h), Some(m)) => h >= m,
-        _ => true,
+    match (semver::Version::parse(host), semver::Version::parse(min)) {
+        (Ok(host), Ok(minimum)) => host >= minimum,
+        _ => false,
     }
 }
 
@@ -126,6 +150,7 @@ impl PluginEvent {
 // Per-plugin Lua instance
 struct PluginInstance {
     lua: Lua,
+    instruction_count: Arc<AtomicU64>,
     manifest: PluginManifest,
     dir: PathBuf,
     enabled: bool,
@@ -137,9 +162,11 @@ impl PluginInstance {
             LuaStdLib::TABLE | LuaStdLib::STRING | LuaStdLib::MATH,
             LuaOptions::default(),
         )?;
+        let instruction_count = configure_lua_limits(&lua)?;
 
         let inst = Self {
             lua,
+            instruction_count,
             manifest,
             dir: dir.to_path_buf(),
             enabled: true,
@@ -157,6 +184,10 @@ impl PluginInstance {
         let theme_ok = self.manifest.has(PluginPermission::Theme);
         let plugin_id = self.manifest.id.clone();
         let plugin_dir = self.dir.clone();
+        let network_agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_global(Some(PLUGIN_HTTP_TIMEOUT))
+            .build()
+            .into();
 
         api.set(
             "log",
@@ -194,6 +225,7 @@ impl PluginInstance {
             })?,
         )?;
 
+        let post_agent = network_agent.clone();
         api.set(
             "http_post",
             lua.create_function(move |_, (url, headers, body): (String, LuaTable, String)| {
@@ -202,7 +234,7 @@ impl PluginInstance {
                         "http_post: missing 'network' permission in plugin.json".into(),
                     ));
                 }
-                let mut req = ureq::post(&url);
+                let mut req = post_agent.post(&url);
                 for pair in headers.pairs::<String, String>() {
                     match pair {
                         Ok((k, v)) => req = req.header(&k, &v),
@@ -220,6 +252,7 @@ impl PluginInstance {
             })?,
         )?;
 
+        let get_agent = network_agent;
         api.set(
             "http_get",
             lua.create_function(move |_, url: String| {
@@ -228,7 +261,7 @@ impl PluginInstance {
                         "http_get: missing 'network' permission in plugin.json".into(),
                     ));
                 }
-                match ureq::get(&url).call() {
+                match get_agent.get(&url).call() {
                     Ok(mut resp) => {
                         let body = resp.body_mut().read_to_string().unwrap_or_default();
                         Ok(Some(body))
@@ -304,6 +337,7 @@ impl PluginInstance {
         let path = dir.join(entry);
         let src = fs::read_to_string(&path)
             .map_err(|e| anyhow!("cannot read {}: {e}", path.display()))?;
+        self.instruction_count.store(0, Ordering::Relaxed);
         self.lua.load(&src).set_name(entry).exec()?;
         Ok(())
     }
@@ -312,6 +346,7 @@ impl PluginInstance {
         let globals = self.lua.globals();
         let func: Option<LuaFunction> = globals.get(hook)?;
         if let Some(f) = func {
+            self.instruction_count.store(0, Ordering::Relaxed);
             let mut payload = event_json.clone();
             if let serde_json::Value::Object(ref mut map) = payload {
                 map.remove("event");
@@ -557,10 +592,35 @@ where
 mod tests {
     use super::*;
 
+    #[test]
+    fn version_compatibility_rejects_invalid_versions() {
+        assert!(version_at_least("1.1.0", "1.0.0"));
+        assert!(version_at_least("1.0.0", "1.0.0"));
+        assert!(!version_at_least("1.0.0", "1.1.0"));
+        assert!(!version_at_least("invalid", "1.0.0"));
+        assert!(!version_at_least("1.1.0", "invalid"));
+        assert!(!version_at_least("1.1", "1.0.0"));
+        assert!(version_at_least("1.2.0", "1.2.0-alpha.1"));
+        assert!(!version_at_least("1.2.0-alpha.1", "1.2.0"));
+    }
+
     fn write_plugin(dir: &Path, json: &str, lua: &str) {
         fs::create_dir_all(dir).unwrap();
         fs::write(dir.join("plugin.json"), json).unwrap();
         fs::write(dir.join("main.lua"), lua).unwrap();
+    }
+
+    #[test]
+    fn lua_instruction_budget_terminates_infinite_loops() {
+        let lua = Lua::new_with(
+            LuaStdLib::TABLE | LuaStdLib::STRING | LuaStdLib::MATH,
+            LuaOptions::default(),
+        )
+        .unwrap();
+        let _instructions = configure_lua_limits(&lua).unwrap();
+
+        let error = lua.load("while true do end").exec().unwrap_err();
+        assert!(error.to_string().contains("plugin instruction limit exceeded"));
     }
 
     #[test]

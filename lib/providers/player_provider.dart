@@ -430,7 +430,8 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     }
     _stopTimer();
     _handlingTrackEnd = false;
-    if (stopFirst) _crossfadeQueued = false;
+    // The latch belongs to the outgoing track, including gapless/crossfade loads.
+    _crossfadeQueued = false;
     _lastPollPositionSecs = 0;
     _stallTicks = 0;
     _lastAdvancingPositionSecs = 0;
