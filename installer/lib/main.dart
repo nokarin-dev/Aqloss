@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:aqloss_installer/screens/installer_shell.dart';
 import 'package:aqloss_installer/services/uninstall_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 Future<void> main(List<String> args) async {
@@ -18,7 +18,7 @@ Future<void> main(List<String> args) async {
 
   await windowManager.ensureInitialized();
 
-    final size = uninstall ? const Size(480, 400) : const Size(720, 480);
+  final size = uninstall ? const Size(480, 400) : const Size(720, 480);
   await windowManager.waitUntilReadyToShow(
     WindowOptions(
       size: size,
@@ -50,9 +50,7 @@ class InstallerApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Segoe UI'),
-      home: uninstallMode
-          ? const UninstallShell()
-          : const InstallerShell(),
+      home: uninstallMode ? const UninstallShell() : const InstallerShell(),
     );
   }
 }

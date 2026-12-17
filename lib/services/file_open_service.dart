@@ -4,12 +4,14 @@ import 'package:aqloss/plugins/plugin_io_service.dart';
 import 'package:aqloss/providers/plugin_provider.dart';
 import 'package:aqloss/services/playlist_io_service.dart';
 import 'package:aqloss/util/logger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-typedef _FileOpenCallback =
-    Future<void> Function(String path, BuildContext context);
+typedef _FileOpenCallback = Future<void> Function(
+  String path,
+  BuildContext context,
+);
 
 class FileOpenService {
   FileOpenService._();
@@ -89,9 +91,9 @@ class FileOpenService {
       final result = await PluginIOService.importFromBytes(bytes);
       if (context.mounted) {
         if (result.success) {
-          ProviderScope.containerOf(
-            context,
-          ).read(pluginProvider.notifier).refresh();
+          ProviderScope.containerOf(context)
+              .read(pluginProvider.notifier)
+              .refresh();
         }
         if (!result.cancelled) {
           _showToast(context, result.userMessage);

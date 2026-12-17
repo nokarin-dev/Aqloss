@@ -5,8 +5,8 @@ import 'package:aqloss/providers/player_provider.dart';
 import 'package:aqloss/ui/shell/album_art.dart';
 import 'package:aqloss/ui/shell/tokens.dart';
 import 'package:aqloss/ui/shell/track_menu.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _line = Color(0xFF2D2D2D);

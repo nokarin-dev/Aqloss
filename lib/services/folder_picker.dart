@@ -7,7 +7,7 @@ import 'package:aqloss/util/logger.dart';
 import 'package:aqloss/l10n/l10n.dart';
 import 'package:aqloss/util/notices.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DirectoryPickerException implements Exception {
   final String message;
@@ -89,7 +89,6 @@ Future<String?> pickDirectory(
 }
 
 void _tell(BuildContext context, String message) {
-  ScaffoldMessenger.maybeOf(
-    context,
-  )?.showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.maybeOf(context)
+      ?.showSnackBar(SnackBar(content: Text(message)));
 }

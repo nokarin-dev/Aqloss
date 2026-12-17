@@ -1,6 +1,6 @@
 import 'package:aqloss/theme/aqloss_tokens.dart';
 import 'package:aqloss/theme/standalone_theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

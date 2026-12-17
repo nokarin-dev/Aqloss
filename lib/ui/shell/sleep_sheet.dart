@@ -3,7 +3,7 @@ import 'package:aqloss/providers/player_provider.dart';
 import 'package:aqloss/ui/shell/glass_morph.dart';
 import 'package:aqloss/ui/shell/tokens.dart';
 import 'package:aqloss/util/sleep_timer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

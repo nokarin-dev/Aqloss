@@ -3,7 +3,7 @@ import 'dart:io' show Platform;
 import 'package:aqloss/services/file_open_service.dart';
 import 'package:aqloss/src/rust/frb_generated.dart';
 import 'package:aqloss/util/logger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:shared_preferences/shared_preferences.dart';

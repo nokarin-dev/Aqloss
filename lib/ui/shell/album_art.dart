@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:aqloss/src/rust/api.dart' as backend;
 import 'package:aqloss/ui/shell/tokens.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 const _artSlots = 2;

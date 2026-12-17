@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const textMuted = Color(0xFFA3A3A3);
 const playGreen = Color(0xFF00FF22);

@@ -17,7 +17,7 @@ import 'package:aqloss/l10n/l10n.dart';
 import 'package:aqloss/util/nightly_notice.dart';
 import 'package:aqloss/util/notices.dart';
 import 'package:aqloss/util/update_check.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -258,9 +258,8 @@ class _SettingsWatcherState extends ConsumerState<SettingsWatcher> {
   void _notice(String message) {
     message = tr(message);
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _showLibraryScan(LibraryState library) {

@@ -6,7 +6,7 @@ import 'package:aqloss_installer/services/shortcut_service.dart';
 import 'package:aqloss_installer/widgets/check_option.dart';
 import 'package:aqloss_installer/widgets/installer_button.dart';
 import 'package:aqloss_installer/widgets/title_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 class UninstallService {

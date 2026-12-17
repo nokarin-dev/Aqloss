@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:aqloss/l10n/l10n.dart';
 import 'package:aqloss/ui/shell/glass.dart';
 import 'package:aqloss/util/window_controls.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 class WindowButtons extends StatelessWidget {
