@@ -82,34 +82,37 @@ class FloatingNavBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(22),
-          child: NavigationBarTheme(
-            data: NavigationBarThemeData(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              height: 58,
-              indicatorColor: indicator,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-              iconTheme: WidgetStateProperty.resolveWith((states) {
-                return IconThemeData(
-                  size: 22,
-                  color: states.contains(WidgetState.selected)
-                      ? selected
-                      : unselected,
-                );
-              }),
-            ),
-            child: NavigationBar(
-              selectedIndex: selectedIndex,
-              onDestinationSelected: onSelected,
-              destinations: [
-                for (final d in _destinations)
-                  NavigationDestination(
-                    icon: Icon(d.$1),
-                    selectedIcon: Icon(d.$2),
-                    label: tr(d.$3),
-                    tooltip: tr(d.$3),
-                  ),
-              ],
+          child: MediaQuery(
+            data: MediaQuery.of(context).removePadding(removeBottom: true),
+            child: NavigationBarTheme(
+              data: NavigationBarThemeData(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                height: 58,
+                indicatorColor: indicator,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+                iconTheme: WidgetStateProperty.resolveWith((states) {
+                  return IconThemeData(
+                    size: 22,
+                    color: states.contains(WidgetState.selected)
+                        ? selected
+                        : unselected,
+                  );
+                }),
+              ),
+              child: NavigationBar(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: onSelected,
+                destinations: [
+                  for (final d in _destinations)
+                    NavigationDestination(
+                      icon: Icon(d.$1),
+                      selectedIcon: Icon(d.$2),
+                      label: tr(d.$3),
+                      tooltip: tr(d.$3),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
