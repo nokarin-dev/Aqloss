@@ -1,6 +1,6 @@
 import 'package:aqloss/theme/aqloss_tokens.dart';
 import 'package:aqloss/ui/m3/m3_pressable.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class UiPage extends StatelessWidget {
   final Widget body;

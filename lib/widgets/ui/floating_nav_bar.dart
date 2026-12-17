@@ -1,7 +1,7 @@
 import 'package:aqloss/l10n/l10n.dart';
 import 'package:aqloss/theme/aqloss_tokens.dart';
 import 'package:aqloss/widgets/shared/m3_playback_progress.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class FloatingNavBar extends StatelessWidget {

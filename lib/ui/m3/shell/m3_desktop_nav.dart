@@ -10,7 +10,7 @@ import 'package:aqloss/widgets/playlist/playlist_art_icon.dart';
 import 'package:aqloss/widgets/q_toast.dart';
 import 'package:aqloss/widgets/queue_panel.dart';
 import 'package:aqloss/widgets/shared/input_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 

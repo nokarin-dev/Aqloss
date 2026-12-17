@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:aqloss/plugins/plugin_api.dart';
 import 'package:aqloss/plugins/plugin_registry.dart';
 import 'package:aqloss/services/file_open_service.dart';
@@ -11,9 +12,15 @@ import 'package:aqloss/theme/ui_framework.dart';
 import 'package:aqloss/util/reduce_motion.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:aqloss/l10n/l10n.dart';
-import 'package:flutter/material.dart' hide ThemeMode;
-import 'package:flutter/material.dart' as theme;
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart' hide ThemeMode;
+import 'package:material_ui/material_ui.dart' as theme;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide
+        GlobalCupertinoLocalizations,
+        GlobalMaterialLocalizations,
+        kCupertinoSupportedLanguages,
+        kMaterialSupportedLanguages;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aqloss/providers/settings_provider.dart';
 import 'package:aqloss/providers/accent_provider.dart';
@@ -22,6 +29,7 @@ import 'package:aqloss/providers/window_chrome_provider.dart';
 import 'package:aqloss/widgets/settings_watcher.dart';
 import 'package:aqloss/widgets/mini_player_window.dart';
 import 'package:window_manager/window_manager.dart';
+
 import 'screens/home_screen.dart';
 
 bool get _isLinux => Platform.isLinux;

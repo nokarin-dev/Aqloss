@@ -1,6 +1,6 @@
 import 'package:aqloss/theme/aqloss_tokens.dart';
 import 'package:aqloss/util/search_focus_tracker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:aqloss/l10n/l10n.dart';
 
 class InputDialog extends StatefulWidget {
