@@ -1,5 +1,5 @@
 import 'package:aqloss_installer/widgets/app_brand_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SideAccent extends StatelessWidget {
   const SideAccent({super.key, this.highlight = false});

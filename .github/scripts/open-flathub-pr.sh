@@ -7,7 +7,7 @@ FLATHUB_REPO="${FLATHUB_REPO:-flathub/xyz.nokarin.aqloss}"
 FLATHUB_BASE="${FLATHUB_BASE:-master}"
 AQLOSS_GIT="${AQLOSS_GIT:-https://github.com/nokarin-dev/Aqloss.git}"
 FLATPAK_FLUTTER_IMAGE="${FLATPAK_FLUTTER_IMAGE:-theappgineer/flatpak-flutter:0.15.0}"
-FLUTTER_TAG="${FLUTTER_TAG:-3.47.1}"
+FLUTTER_TAG="${FLUTTER_TAG:-3.50.3}"
 
 if [ -z "${GH_TOKEN:-}" ]; then
   echo "GH_TOKEN is required (a PAT that can push to ${FLATHUB_REPO})." >&2
