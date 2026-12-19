@@ -16,7 +16,7 @@ import 'package:aqloss/widgets/lastfm_auth_row.dart';
 import 'package:aqloss/widgets/listenbrainz_auth_row.dart';
 import 'package:aqloss/widgets/shared/custom_slider.dart';
 import 'package:aqloss/services/folder_picker.dart';
-import 'package:flutter/material.dart' hide ThemeMode;
+import 'package:material_ui/material_ui.dart' hide ThemeMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aqloss/providers/audio_device_provider.dart';

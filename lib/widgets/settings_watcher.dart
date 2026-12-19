@@ -19,7 +19,7 @@ import 'package:aqloss/util/notices.dart';
 import 'package:aqloss/util/update_check.dart';
 import 'package:aqloss/widgets/nightly_notice.dart';
 import 'package:aqloss/widgets/q_toast.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:aqloss/src/rust/api.dart' as backend;
 import 'package:aqloss/theme/aqloss_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Playing overlay
 class PlayingArtScrim extends StatelessWidget {

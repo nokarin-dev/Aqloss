@@ -3,7 +3,7 @@ import 'package:aqloss/plugins/plugin_io_service.dart';
 import 'package:aqloss/providers/plugin_provider.dart';
 import 'package:aqloss/widgets/q_toast.dart';
 import 'package:aqloss/widgets/ui/ui_kit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aqloss/l10n/l10n.dart';
 

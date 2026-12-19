@@ -5,7 +5,7 @@ import 'package:aqloss_installer/screens/installer_shell.dart';
 import 'package:aqloss_installer/services/install_detector.dart';
 import 'package:aqloss_installer/services/install_service.dart';
 import 'package:aqloss_installer/widgets/side_accent.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class InstallingPage extends StatefulWidget {
   const InstallingPage({

@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:aqloss/ui/m3/m3_pressable.dart';
 import 'package:aqloss/widgets/shared/m3_wave_paint.dart';
 import 'package:aqloss/widgets/shared/m3_wave_shaders.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:aqloss/l10n/l10n.dart';
 
