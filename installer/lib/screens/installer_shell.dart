@@ -4,7 +4,7 @@ import 'package:aqloss_installer/screens/page_installing.dart';
 import 'package:aqloss_installer/screens/page_welcome.dart';
 import 'package:aqloss_installer/services/install_detector.dart';
 import 'package:aqloss_installer/widgets/title_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 enum InstallerPage { welcome, directory, installing, done }

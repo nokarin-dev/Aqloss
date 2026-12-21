@@ -5,7 +5,7 @@ import 'package:aqloss/util/search_focus_tracker.dart';
 import 'package:aqloss/widgets/shared/mini_album_art.dart';
 import 'package:aqloss/widgets/shared/track_context_menu.dart';
 import 'package:aqloss/widgets/ui/ui_kit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:aqloss/l10n/l10n.dart';

@@ -5,7 +5,7 @@ import 'package:aqloss_installer/widgets/check_option.dart';
 import 'package:aqloss_installer/widgets/installer_button.dart';
 import 'package:aqloss_installer/widgets/side_accent.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 class DirectoryPage extends StatefulWidget {

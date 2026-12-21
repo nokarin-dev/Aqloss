@@ -5,7 +5,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.1.0+1
 
 environment:
-  sdk: ^3.11.3
+  sdk: ^3.13.0
 
 dependencies:
   flutter:
@@ -49,8 +49,9 @@ dependencies:
   desktop_multi_window: ^0.3.1
   archive: ^4.2.0
   dynamic_color: ^2.1.0
-  material_ui: ^1.1.0
-  material_3_expressive: ^1.1.1
+  cupertino_ui: ^1.1.8
+  material_ui: ^1.14.0
+  material_3_expressive: ^1.2.5
   url_launcher: ^6.3.2
   tray_manager: ^0.5.3
 

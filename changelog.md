@@ -6,7 +6,9 @@ What changed in each Aqloss release, written for people who use the app.
 
 ## [Unreleased]
 
-No changes yet.
+### Fixed
+
+- [Android] The bottom bar no longer covers the play button (#56)
 
 ---
 

@@ -1,6 +1,6 @@
 import 'package:aqloss/ui/m3/widgets/m3_search_field.dart';
 import 'package:aqloss/util/search_focus_tracker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

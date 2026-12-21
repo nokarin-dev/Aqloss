@@ -14,7 +14,7 @@ import 'package:aqloss/widgets/shared/m3_playback_progress.dart';
 import 'package:aqloss/widgets/sleep_timer_sheet.dart';
 import 'package:aqloss/util/ab_loop.dart';
 import 'package:aqloss/util/sleep_timer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aqloss/l10n/l10n.dart';
 

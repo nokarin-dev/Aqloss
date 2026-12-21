@@ -6,7 +6,7 @@ import 'package:aqloss/services/folder_picker.dart';
 import 'package:aqloss/services/ios_folder_access.dart';
 import 'package:aqloss/l10n/l10n.dart';
 import 'package:aqloss/util/notices.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aqloss/providers/library_provider.dart';
 

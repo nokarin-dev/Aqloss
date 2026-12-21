@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 bool combineReduceMotion({required bool setting, required bool system}) =>
     setting || system;

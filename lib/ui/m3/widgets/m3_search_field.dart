@@ -1,5 +1,5 @@
 import 'package:aqloss/util/search_focus_tracker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class M3SearchField extends StatefulWidget {
   final TextEditingController controller;

@@ -1,5 +1,5 @@
 import 'package:aqloss/theme/aqloss_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:aqloss/models/playlist.dart';
 import 'package:aqloss/widgets/playlist/playlist_art_icon.dart';
 import 'package:aqloss/l10n/l10n.dart';

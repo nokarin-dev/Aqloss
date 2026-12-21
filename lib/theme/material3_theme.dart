@@ -1,5 +1,5 @@
 import 'package:aqloss/theme/aqloss_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 ThemeData buildMaterial3Theme({
   required Brightness brightness,
